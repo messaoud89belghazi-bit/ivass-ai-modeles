@@ -1,0 +1,27 @@
+# Recolle les morceaux d'un modèle, vérifie son empreinte SHA-256 et le publie en version (release).
+name: Publier les modèles
+on:
+  push:
+    paths: ['morceaux/**', '.github/workflows/publier.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recoller, vérifier, publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          NOM=kab-dictee-int8.onnx
+          SHA=8456488ec9869e36a2a1c035a58b6af6a2109791cf007e908ea138b7eb4d9348
+          TAILLE=317390819
+          ls morceaux/$NOM.part* >/dev/null 2>&1 || { echo "pas de morceaux"; exit 0; }
+          cat morceaux/$NOM.part* > $NOM
+          if [ "$(stat -c %s $NOM)" != "$TAILLE" ]; then echo "incomplet ($(stat -c %s $NOM) octets) : en attente des autres morceaux"; exit 0; fi
+          echo "$SHA  $NOM" | sha256sum -c -
+          gh release view voix-kab-1 >/dev/null 2>&1 || gh release create voix-kab-1 --title "Voix et dictée kabyles (modèles Ivass AI)" --notes-file NOTES.md
+          gh release upload voix-kab-1 $NOM --clobber
